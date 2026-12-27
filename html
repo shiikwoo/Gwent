@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gwent Deck Finder — Live Sheet</title>
+  <style>
+    :root {
+      --bg: #0f1216;
+      --surface: #171c23;
+      --surface-2: #1f2630;
+      --text: #e8edf2;
+      --muted: #9aa7b4;
+      --accent: #d4af37;
+      --border: #2a3340;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; color: var(--accent); }
+    header small { color: var(--muted); }
+    main { max-width: 1200px; margin: 0 auto; padding: 20px 24px; }
+
+    .controls {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .factions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .btn.active { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; }
+    input[type="text"], select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-size: 0.95rem;
+    }
+    input[type="text"] { flex: 1; min-width: 220px; }
+
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag {
+      background: rgba(212, 175, 55, 0.15);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tag button {
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      font-weight: bold;
+      padding: 0;
+    }
+
+    .status { color: var(--muted); font-size: 0.9rem; margin-bottom: 12px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: var(--muted); }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.75rem;
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .badge.SK { background: #4a3f7a; }
+    .badge.NR { background: #26508a; }
+    .badge.MO { background: #7a2626; }
+    .badge.NG { background: #2b2f36; border: 1px solid #666; }
+    .badge.ST { background: #26633c; }
+    .badge.SY { background: #8c541f; }
+    .card h2 { margin: 0; font-size: 1.05rem; }
+    .leader { font-size: 0.88rem; color: var(--accent); }
+    .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
+    .links a {
+      text-decoration: none;
+      font-size: 0.85rem;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .links a:hover { border-color: var(--accent); color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Gwent Deck Finder</h1>
+      <small>Sincronizado ao vivo com a aba <strong>All Decks</strong> (Shinmiri2)</small>
+    </div>
+    <button class="btn" id="reloadBtn">Atualizar planilha</button>
+  </header>
+
+  <main>
+    <section class="controls">
+      <div class="factions" id="factionFilters">
+        <button class="btn active" data-faction="ALL">Todas</button>
+        <button class="btn" data-faction="SK">SK</button>
+        <button class="btn" data-faction="NR">NR</button>
+        <button class="btn" data-faction="MO">MO</button>
+        <button class="btn" data-faction="NG">NG</button>
+        <button class="btn" data-faction="ST">ST</button>
+        <button class="btn" data-faction="SY">SY</button>
+      </div>
+
+      <div class="row">
+        <select id="leaderFilter">
+          <option value="ALL">Todos os líderes</option>
+        </select>
+        <input
+          type="text"
+          id="cardInput"
+          placeholder="Digite uma carta ou termo (ex: Renfri, Rain, Torres) e pressione Enter..."
+        />
+        <button class="btn" id="addTagBtn">Adicionar</button>
+      </div>
+
+      <div class="tags" id="activeTags"></div>
+    </section>
+
+    <div class="status" id="status">Carregando decks da planilha...</div>
+    <section class="grid" id="deckGrid"></section>
+  </main>
+
+  <script>
+    const SHEET_CSV_URL =
+      "https://docs.google.com/spreadsheets/d/1h4m0zhPOiW2Tyaj26kGIvPdSXgtmgerR5uu7vBHM-BM/gviz/tq?tqx=out:csv&gid=1592369710";
+
+    // Opcional: mapeamento futuro link -> array de cartas do deck
+    const DECK_CARDS_MAP = {};
+
+    let allDecks = [];
+    let selectedFaction = "ALL";
+    let selectedLeader = "ALL";
+    let searchTags = [];
+
+    // Parser simples de CSV compatível com campos entre aspas
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (ch === '"') {
+          if (inQuotes && next === '"') {
+            field += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          row.push(field.trim());
+          field = "";
+        } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+          if (ch === "\r" && next === "\n") i++;
+          row.push(field.trim());
+          if (row.some(cell => cell !== "")) rows.push(row);
+          row = [];
+          field = "";
+        } else {
+          field += ch;
+        }
+      }
+      if (field || row.length) {
+        row.push(field.trim());
+        if (row.some(cell => cell !== "")) rows.push(row);
+      }
+      return rows;
+    }
+
+    async function loadDecks() {
+      const statusEl = document.getElementById("status");
+      statusEl.textContent = "Carregando decks da aba All Decks...";
+      try {
+        const res = await fetch(SHEET_CSV_URL);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const csv = await res.text();
+        const rows = parseCSV(csv);
+        if (rows.length < 2) throw new Error("Planilha vazia ou formato inesperado.");
+
+        const headers = rows[0].map(h => h.toLowerCase());
+        const idx = name => headers.findIndex(h => h.includes(name));
+
+        const iFaction = idx("faction");
+        const iLeader = idx("leader");
+        const iName = idx("deck name");
+        const iLink = idx("deck link");
+        const iAlt = idx("alternate version");
+        const iAltDesc = idx("alternate description");
+        const iYT = idx("youtube");
+        const iDate = idx("last edited");
+
+        allDecks = rows.slice(1)
+          .map(r => ({
+            faction: (r[iFaction] || "").toUpperCase(),
+            leader: r[iLeader] || "",
+            name: r[iName] || "",
+            link: r[iLink] || "",
+            altLink: iAlt >= 0 ? r[iAlt] || "" : "",
+            altDesc: iAltDesc >= 0 ? r[iAltDesc] || "" : "",
+            youtube: iYT >= 0 ? r[iYT] || "" : "",
+            lastEdited: iDate >= 0 ? r[iDate] || "" : ""
+          }))
+          .filter(d => d.name && d.link);
+
+        updateLeaderOptions();
+        renderDecks();
+      } catch (err) {
+        statusEl.textContent = `Erro ao carregar a planilha: ${err.message}. Verifique se o link está público ou tente novamente.`;
+      }
+    }
+
+    function updateLeaderOptions() {
+      const leaderSelect = document.getElementById("leaderFilter");
+      const filteredByFaction = selectedFaction === "ALL"
+        ? allDecks
+        : allDecks.filter(d => d.faction === selectedFaction);
+
+      const leaders = [...new Set(filteredByFaction.map(d => d.leader).filter(Boolean))].sort();
+      leaderSelect.innerHTML =
+        `<option value="ALL">Todos os líderes</option>` +
+        leaders.map(l => `<option value="${l}">${l}</option>`).join("");
+
+      if (!leaders.includes(selectedLeader)) selectedLeader = "ALL";
+      leaderSelect.value = selectedLeader;
+    }
+
+    function getDeckSearchBlob(deck) {
+      const extraCards = DECK_CARDS_MAP[deck.link] || [];
+      return [
+        deck.faction,
+        deck.leader,
+        deck.name,
+        deck.altDesc,
+        ...extraCards
+      ].join(" ").toLowerCase();
+    }
+
+    function renderTags() {
+      const container = document.getElementById("activeTags");
+      container.innerHTML = searchTags
+        .map((t, i) => `
+          <span class="tag">
+            ${t}
+            <button onclick="removeTag(${i})" aria-label="Remover">×</button>
+          </span>
+        `).join("");
+    }
+
+    function removeTag(index) {
+      searchTags.splice(index, 1);
+      renderTags();
+      renderDecks();
+    }
+
+    function addTagFromInput() {
+      const input = document.getElementById("cardInput");
+      const val = input.value.trim();
+      if (val && !searchTags.includes(val.toLowerCase())) {
+        searchTags.push(val);
+        renderTags();
+        renderDecks();
+      }
+      input.value = "";
+    }
+
+    function renderDecks() {
+      const grid = document.getElementById("deckGrid");
+      const statusEl = document.getElementById("status");
+      const liveText = document.getElementById("cardInput").value.trim().toLowerCase();
+
+      let list = allDecks.filter(d => {
+        if (selectedFaction !== "ALL" && d.faction !== selectedFaction) return false;
+        if (selectedLeader !== "ALL" && d.leader !== selectedLeader) return false;
+
+        const blob = getDeckSearchBlob(d);
+        for (const tag of searchTags) {
+          if (!blob.includes(tag.toLowerCase())) return false;
+        }
+        if (liveText && !blob.includes(liveText)) return false;
+        return true;
+      });
+
+      statusEl.textContent = `${list.length} deck(s) encontrado(s) de ${allDecks.length} na aba All Decks.`;
+
+      grid.innerHTML = list.map(d => `
+        <article class="card">
+          <div class="card-top">
+            <span class="badge ${d.faction}">${d.faction}</span>
+            <span>${d.lastEdited || ""}</span>
+          </div>
+          <h2>${d.name}</h2>
+          <div class="leader">${d.leader}</div>
+          ${d.altDesc ? `<small style="color: var(--muted);">${d.altDesc}</small>` : ""}
+          <div class="links">
+            <a href="${d.link}" target="_blank" rel="noopener">PlayGwent ↗</a>
+            ${d.altLink ? `<a href="${d.altLink}" target="_blank" rel="noopener">Versão Alt ↗</a>` : ""}
+            ${d.youtube ? `<a href="${d.youtube}" target="_blank" rel="noopener">Vídeo ↗</a>` : ""}
+          </div>
+        </article>
+      `).join("");
+    }
+
+    document.querySelectorAll("#factionFilters .btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#factionFilters .btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedFaction = btn.dataset.faction;
+        updateLeaderOptions();
+        renderDecks();
+      });
+    });
+
+    document.getElementById("leaderFilter").addEventListener("change", e => {
+      selectedLeader = e.target.value;
+      renderDecks();
+    });
+
+    document.getElementById("cardInput").addEventListener("input", renderDecks);
+    document.getElementById("cardInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addTagFromInput();
+      }
+    });
+    document.getElementById("addTagBtn").addEventListener("click", addTagFromInput);
+    document.getElementById("reloadBtn").addEventListener("click", loadDecks);
+
+    loadDecks();
+  </script>
+</body>
+</html>
